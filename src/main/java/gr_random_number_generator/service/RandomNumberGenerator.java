@@ -7,8 +7,6 @@ import java.util.concurrent.ThreadLocalRandom;
 public class RandomNumberGenerator {
 
     public long generate(Interval range, Interval excludedRange) {
-        long totalCount = range.max() - range.min() + 1;
-        long excludedCount = excludedRange.max() - excludedRange.min() + 1;
         long validCount = range.length() - excludedRange.length();
 
         if (validCount <= 0) {
@@ -20,7 +18,7 @@ public class RandomNumberGenerator {
         long randomNumber = range.min() + randomIndex;
 
         if (randomNumber >= excludedRange.min()) {
-            randomNumber += excludedCount;
+            randomNumber += excludedRange.length();
         }
 
         return randomNumber;

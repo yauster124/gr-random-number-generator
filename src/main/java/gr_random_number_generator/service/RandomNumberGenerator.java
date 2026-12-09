@@ -1,3 +1,4 @@
+
 package gr_random_number_generator.service;
 
 import gr_random_number_generator.dto.Interval;
@@ -9,43 +10,96 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class RandomNumberGenerator {
 
-    public long generate(Interval range, List<Interval> excludedRanges) {
+    private final List<Interval> allowedRanges;
+    private final List<Long> cumulativeSizes;
+    private final long totalAllowed;
+
+    public RandomNumberGenerator(Interval range, List<Interval> excludedRanges) {
+
+        excludedRanges = new ArrayList<>(excludedRanges);
         excludedRanges.sort(Comparator.comparingInt(Interval::min));
 
-        List<Interval> allowedIntervals = new ArrayList<>();
+        allowedRanges = new ArrayList<>();
+        cumulativeSizes = new ArrayList<>();
 
-        int currNum = range.min();
+        long currNum = range.min();
         long totalAllowed = 0;
+
         for (Interval interval : excludedRanges) {
             if (interval.min() > range.max()) {
                 break;
             }
 
             if (interval.min() > currNum) {
-                allowedIntervals.add(new Interval(currNum, interval.min() - 1));
+                allowedRanges.add(
+                        new Interval((int) currNum, interval.min() - 1)
+                );
+
                 totalAllowed += interval.min() - currNum;
+                cumulativeSizes.add(totalAllowed);
             }
 
-            currNum = Math.max(currNum, interval.max());
+            currNum = Math.max(currNum, (long) interval.max() + 1);
         }
 
         if (currNum <= range.max()) {
-            allowedIntervals.add(new Interval(currNum, range.max()));
+            allowedRanges.add(
+                    new Interval((int) currNum, range.max())
+            );
+
             totalAllowed += range.max() - currNum + 1;
+            cumulativeSizes.add(totalAllowed);
         }
 
-        long randomIndex = ThreadLocalRandom.current().nextLong(totalAllowed);
+        if (totalAllowed == 0) {
+            throw new IllegalArgumentException("No allowed numbers");
+        }
 
-        for (Interval interval : allowedIntervals) {
-            long intervalLength = interval.max() - interval.min() + 1;
+        this.totalAllowed = totalAllowed;
+    }
 
-            if (randomIndex < intervalLength) {
-                return interval.min() + randomIndex;
+    public int nextInt() {
+        long randomIndex = ThreadLocalRandom.current()
+                .nextLong(totalAllowed);
+
+        return binarySearch(randomIndex);
+    }
+
+    private int linearSearch(long index) {
+        for (Interval interval : allowedRanges) {
+            long intervalLength =
+                    (long) interval.max() - interval.min() + 1;
+
+            if (index < intervalLength) {
+                return (int) (interval.min() + index);
             }
 
-            randomIndex -= intervalLength;
+            index -= intervalLength;
         }
 
         throw new IllegalArgumentException("Invalid index");
+    }
+
+    private int binarySearch(long index) {
+        int left = 0;
+        int right = cumulativeSizes.size() - 1;
+
+        while (left < right) {
+            int mid = left + (right - left) / 2;
+
+            if (index < cumulativeSizes.get(mid)) {
+                right = mid;
+            } else {
+                left = mid + 1;
+            }
+        }
+
+        long previousSize = left == 0
+                ? 0
+                : cumulativeSizes.get(left - 1);
+
+        long offset = index - previousSize;
+
+        return (int) (allowedRanges.get(left).min() + offset);
     }
 }

@@ -62,25 +62,10 @@ public class RandomNumberGenerator {
         long randomIndex = ThreadLocalRandom.current()
                 .nextLong(totalAllowed);
 
-        return binarySearch(randomIndex);
+        return valueAt(randomIndex);
     }
 
-    private int linearSearch(long index) {
-        for (Interval interval : allowedRanges) {
-            long intervalLength =
-                    (long) interval.max() - interval.min() + 1;
-
-            if (index < intervalLength) {
-                return (int) (interval.min() + index);
-            }
-
-            index -= intervalLength;
-        }
-
-        throw new IllegalArgumentException("Invalid index");
-    }
-
-    private int binarySearch(long index) {
+    public int valueAt(long index) {
         int left = 0;
         int right = cumulativeSizes.size() - 1;
 
